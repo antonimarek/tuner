@@ -4,17 +4,25 @@
   font-weight: 400 700;
   font-display: swap;
 }
+@font-face {
+  font-family: "Bodoni Moda";
+  src: url(fonts/bodoni-moda.woff2) format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
 :root {
+  --display: "Bodoni Moda", Didot, "Bodoni 72", Georgia, serif;
   color-scheme: dark;
   --ground: #3d0c1f;
   --panel: #541730;
   --ink: #ffeede;
   --soft: #dcb0b0;
-  --press: rgb(255 238 222 / .12);
+  --press: rgb(255 238 222 / .1);
+  --tuned: #a9e4c4;
 }
 /* In tune: the whole room changes colour. */
 :root.in-tune {
-  --ground: #9fe3bd;
+  --ground: #a9e4c4;
   --ink: #2c0615;
   --soft: #4d3038;
   --press: rgb(44 6 21 / .12);
@@ -26,7 +34,7 @@ body {
   background: var(--ground);
   color: var(--ink);
   font: 17px/1.4 "Familjen Grotesk", system-ui, sans-serif;
-  transition: background-color .25s, color .25s;
+  transition: background-color .4s, color .25s;
   -webkit-user-select: none; user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -39,9 +47,13 @@ button:focus-visible, dialog:focus-visible { outline: 3px solid currentColor; ou
 h1, h2, h3 { font-weight: 600; line-height: 1.1; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-#field { position: fixed; inset: 0; width: 100%; height: 100%; }
+/* Light falls from above; the second layer fades in when a string is in tune. */
+body::before, body::after { content: ""; position: fixed; inset: 0; background: radial-gradient(130% 75% at 50% 0, #6b1a38, transparent 75%); }
+body::after { background: radial-gradient(130% 80% at 50% 0, #e2f7e6, #a9e4c4 80%); opacity: 0; transition: opacity .4s; }
+.in-tune body::after { opacity: 1; }
+#field { z-index: 1; position: fixed; inset: 0; width: 100%; height: 100%; }
 #app {
-  position: relative; height: 100%;
+  position: relative; z-index: 2; height: 100%;
   display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
   padding: calc(env(safe-area-inset-top) + 10px) max(20px, env(safe-area-inset-right))
            calc(env(safe-area-inset-bottom) + 14px) max(20px, env(safe-area-inset-left));
@@ -55,39 +67,39 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 
 #readout { text-align: center; padding-top: clamp(0px, 2vh, 24px); }
 #note {
-  display: flex; justify-content: center; font-weight: 600;
+  display: flex; justify-content: center; font-family: var(--display); font-weight: 500;
   font-size: min(44vw, 25vh, 240px); line-height: .95; height: .95em; letter-spacing: -.04em;
   transition: opacity .3s;
 }
 #marks { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; font-size: .3em; line-height: 1; letter-spacing: 0; padding: .3em 0 .42em .12em; min-width: .6em; }
 #accidental { min-height: 1em; }
-#octave { font-weight: 500; }
+#octave { font-weight: 400; }
 #readout.fading #note { opacity: .45; }
-#advice { font-size: 26px; font-weight: 600; min-height: 1.4em; }
+#advice { font-size: 24px; font-weight: 500; min-height: 1.4em; }
 #detail { color: var(--soft); min-height: 1.4em; font-variant-numeric: tabular-nums; }
 
-footer { display: grid; gap: 8px; justify-items: center; }
-#strings { display: flex; justify-content: center; gap: 4px; width: 100%; max-width: 520px; }
-#strings button { flex: 1; height: 64px; font-size: 22px; font-weight: 600; position: relative; }
+footer { display: grid; gap: 16px; justify-items: center; }
+#strings { display: flex; justify-content: center; gap: 6px; width: 100%; max-width: 440px; }
+#strings button { flex: 0 1 56px; min-width: 0; aspect-ratio: 1; min-height: 0; border-radius: 50%; font-size: 20px; font-weight: 500; border: 1px solid var(--press); transition: background-color .25s, border-color .25s; }
 #strings small { font-size: 13px; font-weight: 500; color: var(--soft); }
-#strings .near { background: var(--press); }
+#strings .near { border-color: currentColor; background: var(--press); }
+#strings .done { background: var(--tuned); border-color: var(--tuned); color: #2c0615; }
+#strings .done small { color: inherit; }
+.in-tune #strings .done { background: #2c0615; border-color: #2c0615; color: #e2f7e6; }
 #strings [aria-pressed=true] { background: var(--ink); color: var(--ground); }
+#strings .done[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 2px; }
 #strings [aria-pressed=true] small { color: inherit; }
-#strings i { position: absolute; left: 50%; bottom: 7px; width: 18px; height: 4px; margin-left: -9px; border-radius: 2px; background: #9fe3bd; opacity: 0; }
-.in-tune #strings i { background: var(--ink); }
-#strings [aria-pressed=true] i { background: currentColor; }
-#strings .done i { opacity: 1; }
-#tone { padding: 0 22px; font-weight: 500; background: var(--press); }
+#tone { padding: 0 24px; border-radius: 24px; background: var(--press); }
 #tone[aria-pressed=true] { background: var(--ink); color: var(--ground); }
 
 #start {
   position: fixed; inset: 0; display: grid; align-items: end;
-  background: linear-gradient(transparent, var(--ground) 55%);
+  z-index: 3;
   padding: 24px max(24px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 28px) max(24px, env(safe-area-inset-left));
 }
 #start div { width: 100%; max-width: 420px; margin: 0 auto; display: grid; gap: 16px; }
-#start h1 { font-size: 52px; letter-spacing: -.03em; }
-#start-button { background: var(--ink); color: var(--ground); font-weight: 600; font-size: 19px; min-height: 58px; }
+#start h1 { font: 500 64px/1 var(--display); letter-spacing: -.02em; }
+#start-button { background: var(--ink); color: var(--ground); font-weight: 600; font-size: 18px; min-height: 58px; border-radius: 29px; }
 #install { color: var(--soft); font-size: 15px; }
 .starting #app { visibility: hidden; }
 
@@ -100,20 +112,39 @@ dialog {
 dialog, dialog * { --ink: #ffeede; --soft: #dcb0b0; --ground: #3d0c1f; --press: rgb(255 238 222 / .12); }
 dialog::backdrop { background: rgb(20 2 9 / .55); }
 .bar { position: sticky; top: 0; z-index: 1; background: var(--panel); display: flex; justify-content: space-between; align-items: center; padding: 14px 0 8px; }
-.bar h2 { font-size: 26px; }
+.bar h2 { font: 500 32px/1.1 var(--display); }
 .close { font-weight: 600; padding: 0 8px; }
-.item { padding: 10px 0 12px; border-top: 1px solid var(--press); }
-.item > button { width: 100%; text-align: start; font-size: 20px; font-weight: 600; }
+.item { border-top: 1px solid var(--press); }
+.name { width: 100%; min-height: 56px; text-align: start; font-size: 19px; color: var(--soft); border-radius: 8px; }
+.name[aria-pressed=true] { color: var(--ink); font-weight: 600; }
+.item p { margin-top: -10px; padding-bottom: 14px; }
+.item .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); padding: 2px 0 18px; }
+.item .chips button { text-align: start; padding: 9px 14px; line-height: 1.3; }
+.item .chips small { display: block; font-size: 14px; font-weight: 400; opacity: .75; }
 .item p, .row p { color: var(--soft); font-size: 15px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips button { padding: 0 16px; min-height: 44px; background: var(--press); }
 [aria-pressed=true].pick { background: var(--ink); color: var(--ground); font-weight: 600; }
-.item > .pick[aria-pressed=true] { padding-inline: 14px; }
 .row { display: grid; gap: 12px; padding: 16px 0; border-top: 1px solid var(--press); }
 .row h3 { font-size: 18px; margin-bottom: 4px; }
-.stepper { display: flex; align-items: center; gap: 12px; }
-.stepper button { background: var(--press); font-size: 24px; }
-.stepper output { font-size: 22px; font-weight: 600; min-width: 5em; text-align: center; font-variant-numeric: tabular-nums; }
+/* Concert pitch dial: a plain scroller, so a swipe has the phone's own momentum. */
+.row #a4-value { font: 500 44px/1 var(--display); color: var(--ink); text-align: center; font-variant-numeric: lining-nums tabular-nums; }
+#dial { position: relative; margin: 0 -20px; }
+#dial::after { content: ""; position: absolute; left: 50%; top: 0; width: 3px; height: 44px; margin-left: -1.5px; border-radius: 2px; background: #ff7054; pointer-events: none; }
+#dial-scroll {
+  overflow-x: scroll; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
+  overscroll-behavior-x: contain; touch-action: pan-x; cursor: grab;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent);
+}
+#dial-scroll::-webkit-scrollbar { display: none; }
+#dial-scroll:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+#dial-ticks { display: flex; width: max-content; padding: 0 calc(50% - 7px); height: 76px; }
+#dial-ticks span { flex: none; width: 14px; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 10px; font-size: 14px; color: var(--soft); }
+#dial-ticks span::before { content: ""; flex: none; width: 1.5px; height: 18px; background: currentColor; opacity: .6; }
+#dial-ticks .major::before { height: 30px; opacity: 1; }
+#a4-reset { justify-self: center; padding: 0 18px; color: var(--soft); }
+#a4-reset:disabled { opacity: 0; }
 
 @media (orientation: landscape) and (max-height: 560px) {
   #app { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.3fr); column-gap: 24px; }
@@ -122,6 +153,6 @@ dialog::backdrop { background: rgb(20 2 9 / .55); }
   #readout { grid-area: 2 / 1; padding: 0; }
   #note { font-size: min(36vh, 20vw); }
   footer { grid-area: 3 / 1 / auto / -1; display: flex; justify-content: center; }
-  #strings button { height: 48px; }
+  #strings button { flex-basis: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -16,7 +16,7 @@ After the first visit it also works offline.
 - Tap the instrument name to change instrument or tuning. "Any instrument" detects every note.
 - The nearest string is picked automatically. Tap a string to lock to it, and tap again to unlock.
 - **Hear** plays the target note.
-- Tap the frequency (440 Hz) for concert pitch, sharps or flats, and transposing instruments.
+- Tap the frequency (440 Hz) to set concert pitch by swiping a dial, and for sharps or flats, and transposing instruments.
 
 ## Develop
 
@@ -38,4 +38,4 @@ Browsers only allow the microphone on `localhost` or over HTTPS, so testing on a
 | `js/field.js` | The string animation |
 | `sw.js` | Offline copy: add new files to its list |
 
-The font is Familjen Grotesk, under the licence in `fonts/LICENSE`.
+The fonts are Bodoni Moda and Familjen Grotesk. Their licences are in `fonts/`.

@@ -45,6 +45,14 @@ export const INSTRUMENTS = [
     t('Open D', 'D2 A2 D3 F#3 A3 D4'),
     t('Open E', 'E2 B2 E3 G#3 B3 E4'),
   ] },
+  { id: 'oud', name: 'Oud', tunings: [
+    t('Arabic', 'C2 F2 A2 D3 G3 C4'),
+    t('Arabic, low D', 'D2 G2 A2 D3 G3 C4'),
+    t('Turkish', 'C#2 F#2 B2 E3 A3 D4'),
+    t('Turkish, low E', 'E2 A2 B2 E3 A3 D4'),
+    t('High F', 'F2 A2 D3 G3 C4 F4'),
+    t('7-course', 'C2 F2 A2 D3 G3 C4 F4'),
+  ] },
   { id: 'guitar7', name: '7-string guitar', tunings: [
     t('Standard', 'B1 E2 A2 D3 G3 B3 E4'),
     t('Drop A', 'A1 E2 A2 D3 G3 B3 E4'),

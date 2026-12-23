@@ -34,6 +34,15 @@ let playing = false;
 let reading = null;     // { target, cents, live, inTune }
 let announced = '';
 
+const A4_MIN = 410, A4_MAX = 470, TICK = 14; // TICK matches the width in style.css
+const dial = $('dial-scroll');
+for (let hz = A4_MIN; hz <= A4_MAX; hz++) {
+  const tick = document.createElement('span');
+  if (hz % 5 === 0) tick.className = 'major';
+  if (hz % 10 === 0) tick.textContent = hz;
+  $('dial-ticks').append(tick);
+}
+
 const text = (el, s) => { if (el.textContent !== s) el.textContent = s; };
 
 // ---- Rendering
@@ -53,6 +62,9 @@ function renderControls() {
   text($('tuning-name'), tuning()?.name ?? (transposed?.semitones ? `Written for ${transposed.name}` : 'All notes'));
   text($('a4-label'), `${state.a4} Hz`);
   text($('a4-value'), `${state.a4} Hz`);
+  $('a4-reset').disabled = state.a4 === 440;
+  dial.setAttribute('aria-valuenow', state.a4);
+  dial.setAttribute('aria-valuetext', `${state.a4} hertz`);
 
   $('strings').hidden = !tuning();
   $('strings').replaceChildren(...(tuning()?.strings ?? []).map((midi, i) => {
@@ -60,7 +72,7 @@ function renderControls() {
     const b = button(n.letter + n.accidental, { className: '', pressed: false, onClick: () => lock(i) });
     const octave = document.createElement('small');
     octave.textContent = n.octave;
-    b.append(octave, document.createElement('i'));
+    b.append(octave);
     return b;
   }));
 
@@ -68,23 +80,25 @@ function renderControls() {
     const item = document.createElement('div');
     item.className = 'item';
     const chosen = inst.id === instrument().id;
-    if (inst.tunings.length > 1) {
-      const p = document.createElement('p');
-      p.style.cssText = 'color:inherit;font-size:20px;font-weight:600;padding:8px 0 10px';
-      p.textContent = inst.name;
+    item.append(button(inst.name, { pressed: chosen, className: 'name', onClick: () => choose(inst.id, 0) }));
+    if (chosen && inst.tunings.length > 1) {
       const chips = document.createElement('div');
       chips.className = 'chips';
-      chips.append(...inst.tunings.map((t, i) => button(t.name, {
-        pressed: chosen && tuning() === t, onClick: () => choose(inst.id, i),
-      })));
-      item.append(p, chips);
-    } else {
-      item.append(button(inst.name, { pressed: chosen, onClick: () => choose(inst.id, 0) }));
-      if (inst.note) {
-        const p = document.createElement('p');
-        p.textContent = inst.note;
-        item.append(p);
-      }
+      chips.append(...inst.tunings.map((t, i) => {
+        const b = button(t.name, { pressed: tuning() === t, onClick: () => choose(inst.id, i, true) });
+        const notes = document.createElement('small');
+        notes.textContent = t.strings.map((m) => {
+          const n = noteName(m, t.flats || state.flats);
+          return n.letter + n.accidental;
+        }).join(' ');
+        b.append(notes);
+        return b;
+      }));
+      item.append(chips);
+    } else if (inst.note) {
+      const p = document.createElement('p');
+      p.textContent = inst.note;
+      item.append(p);
     }
     return item;
   }));
@@ -177,18 +191,58 @@ function change(patch) {
   renderControls();
 }
 
-function choose(id, tuningIndex) {
-  locked = current = null;
-  change({ instrument: id, tuning: tuningIndex });
-  $('instruments').close();
+/** Picking an instrument opens its tunings in place; picking a tuning is final. */
+function choose(id, tuningIndex, final = false) {
+  const same = id === instrument().id && !final;
+  if (!same) {
+    locked = current = null;
+    change({ instrument: id, tuning: tuningIndex });
+  }
+  if (final || same || instrument().tunings.length < 2) $('instruments').close();
+  else $('instrument-list').querySelector('.name[aria-pressed=true]').focus({ preventScroll: true });
 }
 
-const setA4 = (d) => change({ a4: Math.min(470, Math.max(410, state.a4 + d)) });
+// The dial is a native scroller with one tick per hertz.
+const dialTo = (hz, behavior = 'instant') =>
+  dial.scrollTo({ left: (hz - A4_MIN) * TICK, behavior });
 
-$('open-instruments').onclick = () => $('instruments').showModal();
-$('open-settings').onclick = () => $('settings').showModal();
-$('a4-down').onclick = () => setA4(-1);
-$('a4-up').onclick = () => setA4(1);
+dial.onscroll = () => {
+  if (!$('settings').open) return;
+  const hz = Math.min(A4_MAX, Math.max(A4_MIN, A4_MIN + Math.round(dial.scrollLeft / TICK)));
+  if (hz !== state.a4) change({ a4: hz });
+};
+dial.onkeydown = (e) => {
+  const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  dialTo(Math.min(A4_MAX, Math.max(A4_MIN, state.a4 + step)));
+};
+// A mouse can't swipe, so let it drag.
+let drag = null;
+dial.onpointerdown = (e) => {
+  if (e.pointerType !== 'mouse') return;
+  drag = { x: e.clientX, left: dial.scrollLeft };
+  dial.setPointerCapture(e.pointerId);
+  dial.style.scrollSnapType = 'none';
+};
+dial.onpointermove = (e) => { if (drag) dial.scrollLeft = drag.left + drag.x - e.clientX; };
+dial.onpointerup = dial.onpointercancel = () => {
+  if (!drag) return;
+  drag = null;
+  dial.style.scrollSnapType = '';
+  dialTo(state.a4);
+};
+
+$('open-instruments').onclick = () => {
+  $('instruments').showModal();
+  $('instrument-list').querySelector('.name[aria-pressed=true]').scrollIntoView({ block: 'center' });
+};
+$('open-settings').onclick = () => {
+  const hz = state.a4;
+  $('settings').showModal();
+  dialTo(hz);
+};
+$('a4-reset').onclick = () => dialTo(440, 'smooth');
 $('tone').onclick = () => setTone(!playing);
 for (const d of document.querySelectorAll('dialog')) {
   d.querySelector('.close').onclick = () => d.close();
@@ -309,6 +363,7 @@ function frame(now) {
   }
   field.draw({
     cents: reading?.cents ?? null, live: !!reading?.live, inTune: !!reading?.inTune,
+    intro: !$('start').hidden,
   }, dt);
 }
 

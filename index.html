@@ -14,6 +14,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/bodoni-moda.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="js/pitch.js">
 <link rel="modulepreload" href="js/music.js">
@@ -65,12 +66,12 @@
 <dialog id="settings" aria-labelledby="settings-title">
   <div class="bar"><h2 id="settings-title">Settings</h2><button class="close">Done</button></div>
   <div class="row">
-    <div><h3>Concert pitch</h3><p>Frequency of A4. Most music uses 440.</p></div>
-    <div class="stepper">
-      <button id="a4-down" aria-label="Lower concert pitch">−</button>
-      <output id="a4-value"></output>
-      <button id="a4-up" aria-label="Raise concert pitch">+</button>
+    <div><h3>Concert pitch</h3><p>Swipe to set the frequency of A4. Most music uses 440.</p></div>
+    <p id="a4-value"></p>
+    <div id="dial">
+      <div id="dial-scroll" role="slider" tabindex="0" aria-label="Concert pitch" aria-valuemin="410" aria-valuemax="470"><div id="dial-ticks"></div></div>
     </div>
+    <button id="a4-reset">Reset to 440</button>
   </div>
   <div class="row">
     <div><h3>Accidentals</h3><p>How black keys are named.</p></div>

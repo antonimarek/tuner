@@ -1,9 +1,13 @@
 // The picture: a string stretched across the screen. Its height is the pitch
-// error, its shape is the sound the microphone hears. The coloured gap between
+// error, its shape is the sound the microphone hears. The glow between
 // it and the target line is what is left to tune.
 
 const POINTS = 160;
-const COLOURS = { flat: '#ff6b4a', sharp: '#ffb52e', line: '#ffeede', dark: '#2c0615' };
+const STRANDS = 7;
+const COLOURS = { flat: '255 112 84', sharp: '255 190 92', line: '255 238 222', dark: '44 6 21' };
+const rgb = (c, a = 1) => `rgb(${c} / ${a})`;
+// Compressed towards the ends, so the last few cents get the most room.
+const scale = (cents) => Math.sign(cents) * Math.min(1, Math.abs(cents) / 50) ** 0.7;
 
 export class Field {
   constructor(canvas, space) {
@@ -13,6 +17,7 @@ export class Field {
     this.wave = new Float32Array(POINTS + 1);
     this.y = 0;     // shown error, -1..1
     this.amp = 0;
+    this.time = 0;
     this.still = matchMedia('(prefers-reduced-motion: reduce)');
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(space);
@@ -46,50 +51,89 @@ export class Field {
       next[i] = buf[j] + ((buf[j + 1] ?? buf[j]) - buf[j]) * (p - j);
       max = Math.max(max, Math.abs(next[i]));
     }
-    for (let i = 0; i <= POINTS; i++) this.wave[i] += (next[i] / max - this.wave[i]) * 0.5;
+    for (let i = 0; i <= POINTS; i++) {
+      let sum = 0, n = 0; // round off the sharpest corners
+      for (let j = Math.max(0, i - 4); j <= Math.min(POINTS, i + 4); j++) { sum += next[j]; n++; }
+      this.wave[i] += (sum / n / max - this.wave[i]) * 0.4;
+    }
   }
 
-  draw({ cents, live, inTune }, dt) {
+  draw({ cents, live, inTune, intro }, dt) {
     const { g, w, h } = this;
-    const { left, right, mid, half } = this.box;
+    const { left, right, half } = this.box;
+    const mid = intro ? h * 0.32 : this.box.mid;
     const ease = (ms) => 1 - Math.exp(-dt / ms);
-    // Compressed towards the ends, so the last few cents get the most room.
-    const target = cents === null ? 0 : Math.sign(cents) * Math.min(1, Math.abs(cents) / 50) ** 0.7;
-    this.y += (target - this.y) * ease(70);
-    this.amp += ((live && !this.still.matches ? 1 : 0) - this.amp) * ease(live ? 80 : 350);
+    const moving = !this.still.matches;
+    this.time += moving ? dt : 0;
+    this.y += ((cents === null || inTune ? 0 : scale(cents)) - this.y) * ease(70);
+    this.amp += ((live && moving ? 1 : 0) - this.amp) * ease(live ? 80 : 350);
+    if (cents === null) this.rest(intro);
 
     g.clearRect(0, 0, w, h);
     const y0 = mid - this.y * half;
-    const swing = Math.min(20, half * 0.22) * this.amp;
-    const path = () => {
+    const swing = Math.min(30, half * 0.3) * this.amp + (cents === null ? (intro ? h * 0.09 : 7) : 0);
+    const ink = inTune ? COLOURS.dark : COLOURS.line;
+    // Strands run from the string to its mirror image, like the blur of a real one.
+    const path = (k) => {
       for (let i = 0; i <= POINTS; i++) {
         const u = i / POINTS;
-        g.lineTo(left + u * (right - left), y0 - this.wave[i] * swing * Math.sin(Math.PI * u));
+        g.lineTo(left + u * (right - left), y0 - this.wave[i] * swing * k * Math.sin(Math.PI * u));
       }
     };
 
-    if (!inTune && cents !== null) {
-      g.globalAlpha = live ? 1 : 0.5;
-      g.fillStyle = this.y < 0 ? COLOURS.flat : COLOURS.sharp;
+    if (cents !== null && !inTune) {
+      const colour = this.y < 0 ? COLOURS.flat : COLOURS.sharp;
+      const light = g.createLinearGradient(0, y0, 0, mid);
+      light.addColorStop(0, rgb(colour, live ? 0.95 : 0.45));
+      light.addColorStop(1, rgb(colour, live ? 0.12 : 0.05));
+      g.fillStyle = light;
       g.beginPath();
       g.moveTo(left, mid);
-      path();
+      path(1);
       g.lineTo(right, mid);
       g.fill();
-      g.globalAlpha = 1;
     }
 
-    const ink = inTune ? COLOURS.dark : COLOURS.line;
-    g.strokeStyle = g.fillStyle = ink;
-    if (!inTune) {
-      g.lineWidth = 1.5;
-      g.setLineDash([2, 7]);
-      g.lineCap = 'round';
-      g.beginPath(); g.moveTo(left, mid); g.lineTo(right, mid); g.stroke();
-      g.setLineDash([]);
+    g.lineCap = g.lineJoin = 'round';
+    if (!intro) this.ruler(mid, half, ink);
+
+    g.lineWidth = 1;
+    for (let s = 1; s < STRANDS; s++) {
+      g.strokeStyle = rgb(ink, 0.42 * (1 - s / STRANDS));
+      g.beginPath(); path(1 - (s * 1.8) / (STRANDS - 1)); g.stroke();
     }
-    g.lineWidth = inTune ? 5 : 3.5;
-    g.lineJoin = 'round';
-    g.beginPath(); path(); g.stroke();
+    g.strokeStyle = rgb(ink);
+    g.lineWidth = inTune ? 3 : 2.25;
+    g.beginPath(); path(1); g.stroke();
+  }
+
+  /** With nothing playing, the string sways slowly. */
+  rest(intro) {
+    const t = this.time / 1000;
+    const breath = Math.cos(t * 0.9);
+    for (let i = 0; i <= POINTS; i++) {
+      const u = (i / POINTS) * Math.PI;
+      const shape = intro
+        ? 0.75 * Math.sin(u * 3) * breath + 0.4 * Math.sin(u * 2) * Math.cos(t * 0.6 + 1)
+        : Math.sin(u * 2) * breath;
+      this.wave[i] += (shape - this.wave[i]) * 0.08;
+    }
+  }
+
+  /** Target line, with marks at 10, 25 and 50 cents on both edges. */
+  ruler(mid, half, ink) {
+    const { g } = this;
+    const { left, right } = this.box;
+    g.lineWidth = 1;
+    g.strokeStyle = rgb(ink, 0.5);
+    g.beginPath(); g.moveTo(left, mid); g.lineTo(right, mid); g.stroke();
+    g.strokeStyle = rgb(ink, 0.3);
+    g.beginPath();
+    for (const c of [-50, -25, -10, 10, 25, 50]) {
+      const y = mid - scale(c) * half, len = Math.abs(c) === 25 ? 9 : 14;
+      g.moveTo(left, y); g.lineTo(left + len, y);
+      g.moveTo(right, y); g.lineTo(right - len, y);
+    }
+    g.stroke();
   }
 }
