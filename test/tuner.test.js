@@ -66,6 +66,13 @@ test('note names, octaves and reference pitch', () => {
   assert.ok(Math.abs(midiToFreq(40) - 82.407) < 0.001);
 });
 
+test('Polish and German names: H for B, B for B flat', () => {
+  assert.equal(noteText(59, false, true), 'H3');
+  assert.equal(noteText(58, true, true), 'B3');
+  assert.equal(noteText(58, false, true), 'A♯3');
+  assert.equal(noteText(59, false, false), 'B3');
+});
+
 test('nearest string', () => {
   const guitar = INSTRUMENTS.find((i) => i.id === 'guitar').tunings[0].strings;
   assert.equal(nearestString(parseNote('D2'), guitar), 0);

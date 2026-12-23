@@ -4,6 +4,13 @@
   font-weight: 400 700;
   font-display: swap;
 }
+@font-face { /* Polish and other Latin letters outside the main file */
+  font-family: "Familjen Grotesk";
+  src: url(fonts/familjen-grotesk-ext.woff2) format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F;
+}
 @font-face {
   font-family: "Bodoni Moda";
   src: url(fonts/bodoni-moda.woff2) format("woff2");

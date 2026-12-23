@@ -20,6 +20,8 @@
 <link rel="modulepreload" href="js/music.js">
 <link rel="modulepreload" href="js/tracker.js">
 <link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/field.js">
+<link rel="modulepreload" href="js/i18n.js">
 </head>
 <body>
 <canvas id="field" aria-hidden="true"></canvas>
@@ -30,7 +32,7 @@
       <span id="instrument-name"></span>
       <span id="tuning-name"></span>
     </button>
-    <button id="open-settings" class="quiet" aria-haspopup="dialog" aria-label="Settings"><span id="a4-label"></span></button>
+    <button id="open-settings" class="quiet" aria-haspopup="dialog"><span id="a4-label"></span></button>
   </header>
 
   <section id="readout">
@@ -42,44 +44,52 @@
   <div id="space"></div>
 
   <footer>
-    <div id="strings" role="group" aria-label="Strings"></div>
+    <div id="strings" role="group"></div>
     <button id="tone" aria-pressed="false"></button>
   </footer>
 </main>
 
 <section id="start" hidden>
   <div>
-    <h1>Tuner</h1>
+    <h1 data-t="title">Tuner</h1>
     <p id="start-text">Play a note and bring the string to the line. Sound is analysed on this device and never leaves it.</p>
-    <button id="start-button">Turn on microphone</button>
-    <p id="install" hidden>To install: open the Share menu in Safari, then choose Add to Home Screen.</p>
+    <button id="start-button" data-t="startButton">Turn on microphone</button>
+    <p id="install" data-t="install" hidden>To install: open the Share menu in Safari, then choose Add to Home Screen.</p>
   </div>
 </section>
 
 <p id="live" class="sr" role="status"></p>
 
 <dialog id="instruments" aria-labelledby="instruments-title">
-  <div class="bar"><h2 id="instruments-title">Instrument</h2><button class="close">Done</button></div>
+  <div class="bar"><h2 id="instruments-title" data-t="instrument">Instrument</h2><button class="close" data-t="done">Done</button></div>
   <div id="instrument-list"></div>
 </dialog>
 
 <dialog id="settings" aria-labelledby="settings-title">
-  <div class="bar"><h2 id="settings-title">Settings</h2><button class="close">Done</button></div>
+  <div class="bar"><h2 id="settings-title" data-t="settings">Settings</h2><button class="close" data-t="done">Done</button></div>
   <div class="row">
-    <div><h3>Concert pitch</h3><p>Swipe to set the frequency of A4. Most music uses 440.</p></div>
+    <div><h3 data-t="pitch">Concert pitch</h3><p data-t="pitchHelp">Swipe to set the frequency of A4. Most music uses 440.</p></div>
     <p id="a4-value"></p>
     <div id="dial">
-      <div id="dial-scroll" role="slider" tabindex="0" aria-label="Concert pitch" aria-valuemin="410" aria-valuemax="470"><div id="dial-ticks"></div></div>
+      <div id="dial-scroll" role="slider" tabindex="0" aria-valuemin="410" aria-valuemax="470"><div id="dial-ticks"></div></div>
     </div>
-    <button id="a4-reset">Reset to 440</button>
+    <button id="a4-reset" data-t="reset">Reset to 440</button>
   </div>
   <div class="row">
-    <div><h3>Accidentals</h3><p>How black keys are named.</p></div>
+    <div><h3 data-t="accidentals">Accidentals</h3><p data-t="accidentalsHelp">How black keys are named.</p></div>
     <div class="chips" id="accidentals"></div>
   </div>
   <div class="row">
-    <div><h3>Written for</h3><p>For transposing horns: B♭ trumpet, E♭ alto sax, F horn. Used with Any instrument.</p></div>
+    <div><h3 data-t="noteNames">Note names</h3><p data-t="noteNamesHelp">English B and B♭, or Polish and German H and B.</p></div>
+    <div class="chips" id="note-names"></div>
+  </div>
+  <div class="row">
+    <div><h3 data-t="writtenFor">Written for</h3><p data-t="writtenForHelp">For transposing horns: B♭ trumpet, E♭ alto sax, F horn. Used with Any instrument.</p></div>
     <div class="chips" id="transpositions"></div>
+  </div>
+  <div class="row">
+    <h3 data-t="language">Language</h3>
+    <div class="chips" id="languages"></div>
   </div>
 </dialog>
 

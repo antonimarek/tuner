@@ -1,5 +1,6 @@
 import { createPitchDetector } from './pitch.js';
 import { INSTRUMENTS, TRANSPOSITIONS, freqToMidi, midiToFreq, nearestString, noteName, noteText } from './music.js';
+import { LANGUAGES, deviceLanguage, translator } from './i18n.js';
 import { InTuneGate, PitchTracker } from './tracker.js';
 import { AudioIO } from './audio.js';
 import { Field } from './field.js';
@@ -7,15 +8,28 @@ import { Field } from './field.js';
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
 
+// The first release's offline copy could pair an old page with this script.
+// Fetch the page again, once, instead of failing on the missing parts.
+if (!$('languages') && !sessionStorage.getItem('refetched')) {
+  sessionStorage.setItem('refetched', '1');
+  location.reload();
+  await new Promise(() => {});
+}
+
 // ---- Saved settings
 
 const state = { instrument: 'guitar', tuning: 0, a4: 440, flats: false, transpose: 0, allowed: false };
+// `lang` and `h` stay unset until chosen: they follow the device's language.
 try { Object.assign(state, JSON.parse(localStorage.getItem('tuner'))); } catch {}
 const save = () => { try { localStorage.setItem('tuner', JSON.stringify(state)); } catch {} };
 
 const instrument = () => INSTRUMENTS.find((i) => i.id === state.instrument) ?? INSTRUMENTS[0];
 const tuning = () => instrument().tunings[state.tuning] ?? instrument().tunings[0] ?? null;
 const useFlats = () => tuning()?.flats || state.flats;
+let tr = translator(LANGUAGES.some((l) => l.id === state.lang) ? state.lang : deviceLanguage(navigator.languages ?? [navigator.language]));
+const useH = () => state.h ?? tr.lang === 'pl';
+const nameOf = (midi, flats = useFlats()) => noteName(midi, flats, useH());
+const textOf = (midi) => noteText(midi, useFlats(), useH());
 const written = (midi) => midi + (tuning() ? 0 : TRANSPOSITIONS[state.transpose]?.semitones ?? 0);
 
 // ---- Live state
@@ -33,6 +47,7 @@ let done = new Set();   // strings that have been held in tune
 let playing = false;
 let reading = null;     // { target, cents, live, inTune }
 let announced = '';
+let startMessage = 'intro';
 
 const A4_MIN = 410, A4_MAX = 470, TICK = 14; // TICK matches the width in style.css
 const dial = $('dial-scroll');
@@ -57,18 +72,26 @@ function button(label, { pressed, onClick, className = 'pick' } = {}) {
 }
 
 function renderControls() {
-  text($('instrument-name'), instrument().name);
+  root.lang = tr.lang;
+  document.title = tr.t('title');
+  for (const el of document.querySelectorAll('[data-t]')) text(el, tr.t(el.dataset.t));
+  text($('start-text'), tr.t(startMessage));
+  $('strings').setAttribute('aria-label', tr.t('strings'));
+  $('open-settings').setAttribute('aria-label', `${tr.t('settings')}, ${state.a4} Hz`);
+  dial.setAttribute('aria-label', tr.t('pitch'));
+
+  text($('instrument-name'), tr.name(instrument().name));
   const transposed = TRANSPOSITIONS[state.transpose];
-  text($('tuning-name'), tuning()?.name ?? (transposed?.semitones ? `Written for ${transposed.name}` : 'All notes'));
+  text($('tuning-name'), tuning() ? tr.name(tuning().name) : transposed?.semitones ? tr.t('written', keyName(transposed)) : tr.t('allNotes'));
   text($('a4-label'), `${state.a4} Hz`);
   text($('a4-value'), `${state.a4} Hz`);
   $('a4-reset').disabled = state.a4 === 440;
   dial.setAttribute('aria-valuenow', state.a4);
-  dial.setAttribute('aria-valuetext', `${state.a4} hertz`);
+  dial.setAttribute('aria-valuetext', `${state.a4} Hz`);
 
   $('strings').hidden = !tuning();
   $('strings').replaceChildren(...(tuning()?.strings ?? []).map((midi, i) => {
-    const n = noteName(midi, useFlats());
+    const n = nameOf(midi);
     const b = button(n.letter + n.accidental, { className: '', pressed: false, onClick: () => lock(i) });
     const octave = document.createElement('small');
     octave.textContent = n.octave;
@@ -80,15 +103,15 @@ function renderControls() {
     const item = document.createElement('div');
     item.className = 'item';
     const chosen = inst.id === instrument().id;
-    item.append(button(inst.name, { pressed: chosen, className: 'name', onClick: () => choose(inst.id, 0) }));
+    item.append(button(tr.name(inst.name), { pressed: chosen, className: 'name', onClick: () => choose(inst.id, 0) }));
     if (chosen && inst.tunings.length > 1) {
       const chips = document.createElement('div');
       chips.className = 'chips';
       chips.append(...inst.tunings.map((t, i) => {
-        const b = button(t.name, { pressed: tuning() === t, onClick: () => choose(inst.id, i, true) });
+        const b = button(tr.name(t.name), { pressed: tuning() === t, onClick: () => choose(inst.id, i, true) });
         const notes = document.createElement('small');
         notes.textContent = t.strings.map((m) => {
-          const n = noteName(m, t.flats || state.flats);
+          const n = nameOf(m, t.flats || state.flats);
           return n.letter + n.accidental;
         }).join(' ');
         b.append(notes);
@@ -97,18 +120,28 @@ function renderControls() {
       item.append(chips);
     } else if (inst.note) {
       const p = document.createElement('p');
-      p.textContent = inst.note;
+      p.textContent = tr.name(inst.note);
       item.append(p);
     }
     return item;
   }));
 
-  $('accidentals').replaceChildren(...['Sharps ♯', 'Flats ♭'].map((name, i) =>
-    button(name, { pressed: state.flats === !!i, onClick: () => change({ flats: !!i }) })));
+  $('accidentals').replaceChildren(...['sharps', 'flats'].map((key, i) =>
+    button(tr.t(key), { pressed: state.flats === !!i, onClick: () => change({ flats: !!i }) })));
+  $('note-names').replaceChildren(...['B, B♭', 'H, B'].map((name, i) =>
+    button(name, { pressed: useH() === !!i, onClick: () => change({ h: !!i }) })));
+  $('languages').replaceChildren(...LANGUAGES.map((l) => {
+    const b = button(l.name, { pressed: tr.lang === l.id, onClick: () => { tr = translator(l.id); change({ lang: l.id }); } });
+    b.lang = l.id;
+    return b;
+  }));
   $('transpositions').replaceChildren(...TRANSPOSITIONS.map((t, i) =>
-    button(t.name, { pressed: state.transpose === i, onClick: () => change({ transpose: i }) })));
+    button(keyName(t), { pressed: state.transpose === i, onClick: () => change({ transpose: i }) })));
   renderReading();
 }
+
+// B♭ instruments are "in B" where B natural is H.
+const keyName = (t) => (useH() && t.name === 'B♭' ? 'B' : t.name);
 
 function toneTarget() {
   const t = tuning();
@@ -121,7 +154,7 @@ function renderReading() {
   $('readout').classList.toggle('fading', !!r && !r.live);
 
   const shown = r ? r.target : playing || locked !== null ? toneTarget() : null;
-  const n = shown === null ? null : noteName(written(shown), useFlats());
+  const n = shown === null ? null : nameOf(written(shown));
   text($('letter'), n?.letter ?? '');
   text($('accidental'), n?.accidental ?? '');
   text($('octave'), n ? String(n.octave) : '');
@@ -129,17 +162,19 @@ function renderReading() {
 
   let advice = '', detail = '';
   if (playing) {
-    advice = 'Match this note';
-    detail = `${midiToFreq(toneTarget(), state.a4).toFixed(1)} Hz`;
+    advice = tr.t('match');
+    detail = tr.hz(midiToFreq(toneTarget(), state.a4));
   } else if (!r) {
-    advice = locked === null ? 'Play a note' : 'Play this string';
+    advice = tr.t(locked === null ? 'playNote' : 'playString');
   } else {
     const c = Math.round(r.cents);
-    advice = r.inTune ? 'In tune' : c < 0 ? 'Tune up' : 'Tune down';
+    const way = r.cents < 0 ? 'up' : 'down';
+    // Some languages have one word for a string and another for a voice or horn.
+    advice = tr.t(r.inTune ? 'inTune' : !tuning() && tr.has(`${way}Note`) ? `${way}Note` : way);
     // Far off, the note being heard says more than a number of cents.
     detail = Math.abs(r.cents) > 60
-      ? `Hearing ${noteText(Math.round(written(r.midi)), useFlats())}`
-      : `${c > 0 ? '+' : c < 0 ? '−' : ''}${Math.abs(c)} cents, ${midiToFreq(r.midi, state.a4).toFixed(1)} Hz`;
+      ? tr.t('hearing', textOf(Math.round(written(r.midi))))
+      : `${c > 0 ? '+' : c < 0 ? '−' : ''}${Math.abs(c)} ${tr.cents(Math.abs(c))}, ${tr.hz(midiToFreq(r.midi, state.a4))}`;
   }
   text($('advice'), advice);
   text($('detail'), detail);
@@ -148,13 +183,13 @@ function renderReading() {
     b.setAttribute('aria-pressed', locked === i);
     b.classList.toggle('near', locked === null && !!r && current === i);
     b.classList.toggle('done', done.has(i));
-    b.setAttribute('aria-label', `${noteText(tuning().strings[i], useFlats())}${done.has(i) ? ', tuned' : ''}`);
+    b.setAttribute('aria-label', `${textOf(tuning().strings[i])}${done.has(i) ? `, ${tr.t('tuned')}` : ''}`);
   });
 
-  text($('tone'), playing ? 'Stop tone' : `Hear ${noteText(written(toneTarget()), useFlats())}`);
+  text($('tone'), playing ? tr.t('stop') : tr.t('hear', textOf(written(toneTarget()))));
   $('tone').setAttribute('aria-pressed', playing);
 
-  const say = n && advice ? `${noteText(written(shown), useFlats())}, ${advice}` : '';
+  const say = n && advice ? `${textOf(written(shown))}, ${advice}` : '';
   if (say !== announced) { announced = say; $('live').textContent = say; }
 }
 
@@ -251,20 +286,13 @@ for (const d of document.querySelectorAll('dialog')) {
 
 // ---- Microphone lifecycle
 
-const INTRO = $('start-text').textContent;
-const PROBLEMS = {
-  NotAllowedError: 'The microphone is blocked. Allow it for this site in your browser or phone settings, then try again.',
-  NotFoundError: 'No microphone found. Connect one, then try again.',
-  NotReadableError: 'Another app is using the microphone. Close it, then try again.',
-  NotSupportedError: 'This browser can’t use the microphone here. Open the page over HTTPS in Safari or Chrome.',
-};
-
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-function showStart(message = INTRO) {
-  text($('start-text'), message);
+function showStart(message = 'intro') {
+  startMessage = message;
+  text($('start-text'), tr.t(message));
   $('install').hidden = !ios || standalone;
   $('start').hidden = false;
   root.classList.add('starting');
@@ -286,11 +314,11 @@ async function start() {
       renderReading();
       keepAwake();
     } else if (!document.hidden) {
-      showStart(state.allowed ? 'Tap to start listening.' : INTRO);
+      showStart(state.allowed ? 'tapToStart' : 'intro');
     }
   } catch (e) {
     audio.stop();
-    showStart(PROBLEMS[e.name] ?? 'The microphone didn’t start. Try again.');
+    showStart(tr.has(e.name) ? e.name : 'failed');
   } finally {
     starting = false;
     $('start-button').disabled = false;
@@ -358,7 +386,7 @@ function frame(now) {
     if (now - stalledSince > 1000) {
       stalledSince = 0;
       setTone(false);
-      showStart('Listening was interrupted. Tap to continue.');
+      showStart('interrupted');
     }
   }
   field.draw({
@@ -372,4 +400,22 @@ showStart();
 if (state.allowed) start(); // Safari may let this through without a tap
 requestAnimationFrame(frame);
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// ---- Offline copy (see sw.js). Off on localhost, so edits show up at once.
+
+async function keepOfflineCopy() {
+  const reg = await navigator.serviceWorker.register('sw.js');
+  const activate = () => reg.waiting?.postMessage('activate');
+  const watch = (worker) => worker?.addEventListener('statechange', activate);
+  activate();
+  watch(reg.installing);
+  reg.addEventListener('updatefound', () => watch(reg.installing));
+  // An installed app can stay open for days, so look for updates on return too.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) reg.update().catch(() => {});
+  });
+}
+if ('serviceWorker' in navigator && location.hostname !== 'localhost') {
+  const go = () => keepOfflineCopy().catch(() => {});
+  if (document.readyState === 'complete') go();
+  else addEventListener('load', go);
+}

@@ -4,13 +4,15 @@ const FLATS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B�
 export const freqToMidi = (freq, a4 = 440) => 69 + 12 * Math.log2(freq / a4);
 export const midiToFreq = (midi, a4 = 440) => a4 * 2 ** ((midi - 69) / 12);
 
-export function noteName(midi, flats = false) {
-  const n = (flats ? FLATS : SHARPS)[((midi % 12) + 12) % 12];
+/** With `h`, B natural is called H and B flat is called B, as in Poland and Germany. */
+export function noteName(midi, flats = false, h = false) {
+  let n = (flats ? FLATS : SHARPS)[((midi % 12) + 12) % 12];
+  if (h && n[0] === 'B') n = n === 'B' ? 'H' : 'B';
   return { letter: n[0], accidental: n.slice(1), octave: Math.floor(midi / 12) - 1 };
 }
 
-export function noteText(midi, flats) {
-  const n = noteName(midi, flats);
+export function noteText(midi, flats, h) {
+  const n = noteName(midi, flats, h);
   return n.letter + n.accidental + n.octave;
 }
 
