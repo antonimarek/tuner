@@ -1,7 +1,7 @@
 // Cache first: the app opens from the device without waiting for the network.
 // A new VERSION downloads in the background as a complete set, and is used from
 // the next launch. `npm run stamp` sets VERSION from the contents of FILES.
-const VERSION = '56eca745388a';
+const VERSION = '1705cd1d898e';
 const CACHE = `tuner-${VERSION}`;
 const FILES = [
   './', 'style.css', 'manifest.webmanifest',

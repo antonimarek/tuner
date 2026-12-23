@@ -83,7 +83,7 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 #octave { font-weight: 400; }
 #readout.fading #note { opacity: .45; }
 #advice { font-size: 24px; font-weight: 500; min-height: 1.4em; }
-#detail { color: var(--soft); min-height: 1.4em; font-variant-numeric: tabular-nums; }
+#detail { color: var(--soft); min-height: 1.4em; max-width: 32em; margin: 0 auto; text-wrap: balance; font-variant-numeric: tabular-nums; }
 
 footer { display: grid; gap: 16px; justify-items: center; }
 #strings { display: flex; justify-content: center; gap: 6px; width: 100%; max-width: 440px; }
@@ -134,6 +134,10 @@ dialog::backdrop { background: rgb(4 14 11 / .55); }
 [aria-pressed=true].pick { background: var(--ink); color: var(--ground); font-weight: 600; }
 .row { display: grid; gap: 12px; padding: 16px 0; border-top: 1px solid var(--press); }
 .row h3 { font-size: 18px; margin-bottom: 4px; }
+#level-track { height: 8px; border-radius: 4px; background: var(--press); overflow: hidden; margin-bottom: 8px; }
+#level-bar { height: 100%; background: var(--tuned); transform: scaleX(0); transform-origin: left; transition: transform .08s linear; }
+#level-text { font-variant-numeric: tabular-nums; min-height: 1.4em; }
+
 /* Concert pitch dial: a plain scroller, so a swipe has the phone's own momentum. */
 .row #a4-value { font: 500 44px/1 var(--display); color: var(--ink); text-align: center; font-variant-numeric: lining-nums tabular-nums; }
 #dial { position: relative; margin: 0 -20px; }

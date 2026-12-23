@@ -6,7 +6,7 @@ import { LANGUAGES, deviceLanguage, translator } from '../js/i18n.js';
 test('every text used by the page exists in every language', () => {
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   const keys = [...read('index.html').matchAll(/data-t="(\w+)"/g), ...read('js/app.js').matchAll(/tr\.t\('(\w+)'/g)].map((m) => m[1]);
-  const more = ['intro', 'tapToStart', 'interrupted', 'failed', 'playNote', 'playString', 'inTune', 'up', 'down', 'sharps', 'flats', 'low', 'normal', 'high',
+  const more = ['intro', 'tapToStart', 'interrupted', 'failed', 'playNote', 'playString', 'inTune', 'up', 'down', 'sharps', 'flats', 'on', 'off', 'low', 'normal', 'high',
     'NotAllowedError', 'NotFoundError', 'NotReadableError', 'NotSupportedError'];
   for (const { id } of LANGUAGES) for (const k of [...keys, ...more]) {
     assert.equal(typeof translator(id).t(k, 'A4'), 'string', `${id}: ${k}`);

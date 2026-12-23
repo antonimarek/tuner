@@ -2,7 +2,7 @@ import { SENSITIVITY, createPitchDetector } from './pitch.js';
 import { INSTRUMENTS, TRANSPOSITIONS, freqToMidi, midiToFreq, nearestString, noteName, noteText } from './music.js';
 import { LANGUAGES, deviceLanguage, translator } from './i18n.js';
 import { InTuneGate, PitchTracker } from './tracker.js';
-import { AudioIO } from './audio.js';
+import { AudioIO, CAPTURE } from './audio.js';
 import { Field } from './field.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,7 +18,7 @@ if (!$('languages') && !sessionStorage.getItem('refetched')) {
 
 // ---- Saved settings
 
-const state = { instrument: 'guitar', tuning: 0, a4: 440, flats: false, transpose: 0, sensitivity: 'normal', allowed: false };
+const state = { instrument: 'guitar', tuning: 0, a4: 440, flats: false, transpose: 0, sensitivity: 'normal', capture: 0, mic: '', allowed: false };
 // `lang` and `h` stay unset until chosen: they follow the device's language.
 try { Object.assign(state, JSON.parse(localStorage.getItem('tuner'))); } catch {}
 const save = () => { try { localStorage.setItem('tuner', JSON.stringify(state)); } catch {} };
@@ -48,6 +48,8 @@ let playing = false;
 let reading = null;     // { target, cents, live, inTune }
 let announced = '';
 let startMessage = 'intro';
+let mics = [];
+let noSignal = false;    // the microphone is open but sends nothing
 
 const A4_MIN = 410, A4_MAX = 470, TICK = 14; // TICK matches the width in style.css
 const dial = $('dial-scroll');
@@ -130,6 +132,12 @@ function renderControls() {
     button(tr.t(key), { pressed: state.flats === !!i, onClick: () => change({ flats: !!i }) })));
   $('sensitivity').replaceChildren(...Object.keys(SENSITIVITY).map((id) =>
     button(tr.t(id), { pressed: state.sensitivity === id, onClick: () => change({ sensitivity: id }) })));
+  $('boost').replaceChildren(...['off', 'on'].map((key, i) =>
+    button(tr.t(key), { pressed: (state.capture > 0) === !!i, onClick: () => reopen({ capture: i }) })));
+  $('mics').hidden = mics.length < 2;
+  $('mics').replaceChildren(...mics.map((m) => button(m.label, {
+    pressed: audio.track?.getSettings().deviceId === m.deviceId, onClick: () => reopen({ mic: m.deviceId }),
+  })));
   $('note-names').replaceChildren(...['B, B♭', 'H, B'].map((name, i) =>
     button(name, { pressed: useH() === !!i, onClick: () => change({ h: !!i }) })));
   $('languages').replaceChildren(...LANGUAGES.map((l) => {
@@ -167,7 +175,8 @@ function renderReading() {
     advice = tr.t('match');
     detail = tr.hz(midiToFreq(toneTarget(), state.a4));
   } else if (!r) {
-    advice = tr.t(locked === null ? 'playNote' : 'playString');
+    advice = tr.t(noSignal ? 'noSignal' : locked === null ? 'playNote' : 'playString');
+    if (noSignal) detail = tr.t('noSignalHelp');
   } else {
     const c = Math.round(r.cents);
     const way = r.cents < 0 ? 'up' : 'down';
@@ -286,6 +295,13 @@ for (const d of document.querySelectorAll('dialog')) {
   d.onclick = (e) => { if (e.target === d && e.clientY < d.getBoundingClientRect().top) d.close(); };
 }
 
+/** Changes how the microphone is opened, and opens it again. */
+function reopen(patch) {
+  playing = false;
+  change(patch);
+  start();
+}
+
 // ---- Microphone lifecycle
 
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -306,14 +322,17 @@ async function start() {
   starting = true;
   $('start-button').disabled = true;
   try {
-    const ok = await audio.start();
+    silentSince = 0;
+    noSignal = false;
+    const ok = await audio.start({ mode: CAPTURE[state.capture] ? state.capture : 0, deviceId: state.mic });
     if (ok) {
       state.allowed = true;
       save();
       $('start').hidden = true;
       root.classList.remove('starting');
       clearReading();
-      renderReading();
+      mics = await audio.microphones();
+      renderControls();
       keepAwake();
     } else if (!document.hidden) {
       showStart(state.allowed ? 'tapToStart' : 'intro');
@@ -345,10 +364,42 @@ document.addEventListener('visibilitychange', () => {
 
 // ---- Main loop
 
-let lastFrame = 0, lastDetect = 0, stalledSince = 0;
+let lastFrame = 0, lastDetect = 0, stalledSince = 0, silentSince = 0;
+
+/** A working microphone always has some noise. Pure silence means it is broken. */
+function checkSignal(buf, now) {
+  let peak = 0;
+  for (const s of buf) peak = Math.max(peak, Math.abs(s));
+  if ($('settings').open) showLevel(peak);
+  if (peak > 3e-5 && !audio.track?.muted) {
+    silentSince = 0;
+    if (noSignal) { noSignal = false; renderReading(); }
+    return;
+  }
+  silentSince ||= now;
+  if (noSignal || now - silentSince < 1500) return;
+  if (state.capture < CAPTURE.length - 1) {
+    state.capture++; // try the next way of opening it
+    save();
+    start();
+  } else {
+    noSignal = true;
+    renderReading();
+  }
+}
+
+function showLevel(peak) {
+  const db = Math.max(-100, 20 * Math.log10(peak || 1e-9));
+  $('level-bar').style.transform = `scaleX(${Math.min(1, Math.max(0, db + 90) / 80).toFixed(3)})`;
+  const about = [audio.track?.label, `${audio.ctx.sampleRate / 1000} kHz`, db <= -100 ? tr.t('noSignal') : `${Math.round(db)} dB`,
+    `${state.capture}${audio.track?.muted ? 'm' : ''}`];
+  text($('level-text'), about.filter(Boolean).join(', '));
+}
 
 function listen(now) {
   const buf = audio.read();
+  checkSignal(buf, now);
+  if (starting) return;
   const rate = audio.ctx.sampleRate;
   const level = SENSITIVITY[state.sensitivity] ?? SENSITIVITY.normal;
   // Once a note is found, follow it further as it dies away.

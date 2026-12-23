@@ -1,5 +1,24 @@
 import { WINDOW } from './pitch.js';
 
+/**
+ * Ways to open the microphone, best first. Raw sound suits instruments, since
+ * voice-call processing can treat a ringing string as noise, but some iPads may
+ * deliver silence that way. The last one leaves every choice to the system.
+ */
+const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+const BOOSTED = { echoCancellation: true, noiseSuppression: false, autoGainControl: true };
+export const CAPTURE = [RAW, BOOSTED, {}];
+
+const newContext = () => new (window.AudioContext || window.webkitAudioContext)();
+
+/** Without a tap resume() may never settle, so don't wait on it for long. */
+async function runs(ctx) {
+  if (ctx.state !== 'running') {
+    await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 600))]);
+  }
+  return ctx.state === 'running';
+}
+
 /** Microphone input and the reference tone, on one AudioContext. */
 export class AudioIO {
   constructor() {
@@ -12,26 +31,35 @@ export class AudioIO {
       this.stream.getAudioTracks()[0]?.readyState === 'live';
   }
 
-  async start() {
+  /** `mode` is an index into CAPTURE. */
+  async start({ mode = 0, deviceId } = {}) {
     this.stop();
     const generation = ++this.generation;
     if (!navigator.mediaDevices?.getUserMedia) {
       throw Object.assign(new Error('No microphone API'), { name: 'NotSupportedError' });
     }
     // Keeps Safari from sending the reference tone to the earpiece or muting it.
-    try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {}
+    try { if (navigator.audioSession) navigator.audioSession.type = mode === 2 ? 'auto' : 'play-and-record'; } catch {}
     // Created before any await: Safari only unlocks audio inside the tap itself.
-    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    this.ctx = newContext();
     this.ctx.resume().catch(() => {});
-    // Voice-call processing would treat a ringing string as noise and remove it.
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      audio: { ...CAPTURE[mode], ...(deviceId && { deviceId }) },
     });
     if (generation !== this.generation) { // stopped while the prompt was open
       stream.getTracks().forEach((t) => t.stop());
       return false;
     }
     this.stream = stream;
+    if (mode > 0) {
+      // Opening the microphone can change the hardware's sample rate, so prefer
+      // a context made afterwards, if the browser lets it run.
+      const fresh = newContext();
+      const ok = await runs(fresh);
+      if (generation !== this.generation) { fresh.close().catch(() => {}); return false; }
+      (ok ? this.ctx : fresh).close().catch(() => {});
+      if (ok) this.ctx = fresh;
+    }
     this.source = this.ctx.createMediaStreamSource(stream);
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = WINDOW;
@@ -39,10 +67,7 @@ export class AudioIO {
     const highpass = new BiquadFilterNode(this.ctx, { type: 'highpass', frequency: 25 });
     const lowpass = new BiquadFilterNode(this.ctx, { type: 'lowpass', frequency: 3000 });
     this.source.connect(highpass).connect(lowpass).connect(this.analyser);
-    if (this.ctx.state !== 'running') {
-      // Without a tap resume() may never settle, so don't wait on it for long.
-      await Promise.race([this.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 600))]);
-    }
+    await runs(this.ctx);
     return this.running;
   }
 
@@ -52,6 +77,14 @@ export class AudioIO {
     this.stream?.getTracks().forEach((t) => t.stop());
     this.ctx?.close().catch(() => {});
     this.stream = this.ctx = this.analyser = null;
+  }
+
+  get track() { return this.stream?.getAudioTracks()[0] ?? null; }
+
+  /** Microphones to choose from. Names are only known once access is granted. */
+  async microphones() {
+    const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+    return all.filter((d) => d.kind === 'audioinput' && d.deviceId && d.label);
   }
 
   read() {
