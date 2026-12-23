@@ -4,7 +4,7 @@
 
 const POINTS = 160;
 const STRANDS = 7;
-const COLOURS = { flat: '255 112 84', sharp: '255 190 92', line: '255 238 222', dark: '44 6 21' };
+const COLOURS = { flat: '255 112 84', sharp: '255 190 92', line: '255 238 222', dark: '12 32 25' };
 const rgb = (c, a = 1) => `rgb(${c} / ${a})`;
 // Compressed towards the ends, so the last few cents get the most room.
 const scale = (cents) => Math.sign(cents) * Math.min(1, Math.abs(cents) / 50) ** 0.7;

@@ -1,6 +1,6 @@
 // Network first, so updates arrive on the next launch; the saved copy answers
 // when offline or when the network takes too long.
-const CACHE = 'tuner-v2';
+const CACHE = 'tuner-v3';
 const FILES = [
   './', 'style.css', 'manifest.webmanifest', 'fonts/familjen-grotesk.woff2',
   'fonts/bodoni-moda.woff2',

@@ -13,19 +13,19 @@
 :root {
   --display: "Bodoni Moda", Didot, "Bodoni 72", Georgia, serif;
   color-scheme: dark;
-  --ground: #3d0c1f;
-  --panel: #541730;
+  --ground: #10251f;
+  --panel: #1a372e;
   --ink: #ffeede;
-  --soft: #dcb0b0;
+  --soft: #a9c4b8;
   --press: rgb(255 238 222 / .1);
   --tuned: #a9e4c4;
 }
 /* In tune: the whole room changes colour. */
 :root.in-tune {
   --ground: #a9e4c4;
-  --ink: #2c0615;
-  --soft: #4d3038;
-  --press: rgb(44 6 21 / .12);
+  --ink: #0c2019;
+  --soft: #33574a;
+  --press: rgb(12 32 25 / .12);
 }
 * { box-sizing: border-box; min-width: 0; margin: 0; }
 [hidden] { display: none !important; }
@@ -48,7 +48,7 @@ h1, h2, h3 { font-weight: 600; line-height: 1.1; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Light falls from above; the second layer fades in when a string is in tune. */
-body::before, body::after { content: ""; position: fixed; inset: 0; background: radial-gradient(130% 75% at 50% 0, #6b1a38, transparent 75%); }
+body::before, body::after { content: ""; position: fixed; inset: 0; background: radial-gradient(130% 75% at 50% 0, #27503f, transparent 75%); }
 body::after { background: radial-gradient(130% 80% at 50% 0, #e2f7e6, #a9e4c4 80%); opacity: 0; transition: opacity .4s; }
 .in-tune body::after { opacity: 1; }
 #field { z-index: 1; position: fixed; inset: 0; width: 100%; height: 100%; }
@@ -83,9 +83,9 @@ footer { display: grid; gap: 16px; justify-items: center; }
 #strings button { flex: 0 1 56px; min-width: 0; aspect-ratio: 1; min-height: 0; border-radius: 50%; font-size: 20px; font-weight: 500; border: 1px solid var(--press); transition: background-color .25s, border-color .25s; }
 #strings small { font-size: 13px; font-weight: 500; color: var(--soft); }
 #strings .near { border-color: currentColor; background: var(--press); }
-#strings .done { background: var(--tuned); border-color: var(--tuned); color: #2c0615; }
+#strings .done { background: var(--tuned); border-color: var(--tuned); color: #0c2019; }
 #strings .done small { color: inherit; }
-.in-tune #strings .done { background: #2c0615; border-color: #2c0615; color: #e2f7e6; }
+.in-tune #strings .done { background: #0c2019; border-color: #0c2019; color: #e2f7e6; }
 #strings [aria-pressed=true] { background: var(--ink); color: var(--ground); }
 #strings .done[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 2px; }
 #strings [aria-pressed=true] small { color: inherit; }
@@ -109,8 +109,8 @@ dialog {
   padding: 0 20px calc(env(safe-area-inset-bottom) + 20px);
   overflow-y: auto; overscroll-behavior: contain;
 }
-dialog, dialog * { --ink: #ffeede; --soft: #dcb0b0; --ground: #3d0c1f; --press: rgb(255 238 222 / .12); }
-dialog::backdrop { background: rgb(20 2 9 / .55); }
+dialog, dialog * { --ink: #ffeede; --soft: #a9c4b8; --ground: #10251f; --press: rgb(255 238 222 / .12); }
+dialog::backdrop { background: rgb(4 14 11 / .55); }
 .bar { position: sticky; top: 0; z-index: 1; background: var(--panel); display: flex; justify-content: space-between; align-items: center; padding: 14px 0 8px; }
 .bar h2 { font: 500 32px/1.1 var(--display); }
 .close { font-weight: 600; padding: 0 8px; }
