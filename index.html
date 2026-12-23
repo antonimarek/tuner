@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tuner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A clean instrument tuner. No ads, no account, works offline.">
+<meta name="theme-color" content="#3d0c1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tuner">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="js/pitch.js">
+<link rel="modulepreload" href="js/music.js">
+<link rel="modulepreload" href="js/tracker.js">
+<link rel="modulepreload" href="js/audio.js">
+</head>
+<body>
+<canvas id="field" aria-hidden="true"></canvas>
+
+<main id="app">
+  <header>
+    <button id="open-instruments" class="quiet" aria-haspopup="dialog">
+      <span id="instrument-name"></span>
+      <span id="tuning-name"></span>
+    </button>
+    <button id="open-settings" class="quiet" aria-haspopup="dialog" aria-label="Settings"><span id="a4-label"></span></button>
+  </header>
+
+  <section id="readout">
+    <p id="note"><span id="letter"></span><span id="marks"><span id="accidental"></span><span id="octave"></span></span></p>
+    <p id="advice"></p>
+    <p id="detail"></p>
+  </section>
+
+  <div id="space"></div>
+
+  <footer>
+    <div id="strings" role="group" aria-label="Strings"></div>
+    <button id="tone" aria-pressed="false"></button>
+  </footer>
+</main>
+
+<section id="start" hidden>
+  <div>
+    <h1>Tuner</h1>
+    <p id="start-text">Play a note and bring the string to the line. Sound is analysed on this device and never leaves it.</p>
+    <button id="start-button">Turn on microphone</button>
+    <p id="install" hidden>To install: open the Share menu in Safari, then choose Add to Home Screen.</p>
+  </div>
+</section>
+
+<p id="live" class="sr" role="status"></p>
+
+<dialog id="instruments" aria-labelledby="instruments-title">
+  <div class="bar"><h2 id="instruments-title">Instrument</h2><button class="close">Done</button></div>
+  <div id="instrument-list"></div>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="bar"><h2 id="settings-title">Settings</h2><button class="close">Done</button></div>
+  <div class="row">
+    <div><h3>Concert pitch</h3><p>Frequency of A4. Most music uses 440.</p></div>
+    <div class="stepper">
+      <button id="a4-down" aria-label="Lower concert pitch">−</button>
+      <output id="a4-value"></output>
+      <button id="a4-up" aria-label="Raise concert pitch">+</button>
+    </div>
+  </div>
+  <div class="row">
+    <div><h3>Accidentals</h3><p>How black keys are named.</p></div>
+    <div class="chips" id="accidentals"></div>
+  </div>
+  <div class="row">
+    <div><h3>Written for</h3><p>For transposing horns: B♭ trumpet, E♭ alto sax, F horn. Used with Any instrument.</p></div>
+    <div class="chips" id="transpositions"></div>
+  </div>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
