@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPitchDetector, WINDOW } from '../js/pitch.js';
+import { SENSITIVITY, createPitchDetector, WINDOW } from '../js/pitch.js';
 import { INSTRUMENTS, freqToMidi, midiToFreq, nearestString, noteText, parseNote } from '../js/music.js';
 import { InTuneGate, PitchTracker } from '../js/tracker.js';
 
@@ -54,7 +54,34 @@ test('low strings with the fundamental almost missing', () => {
 test('silence, hiss and very quiet sound give no note', () => {
   assert.equal(detect(new Float32Array(WINDOW), 48000), null);
   assert.equal(detect(tone(440, 48000, { harmonics: [0], noise: 1 }), 48000), null);
-  assert.equal(detect(tone(440, 48000, { gain: 0.0005 }), 48000), null);
+  assert.equal(detect(tone(440, 48000, { gain: 0.00005 }), 48000), null);
+});
+
+test('quiet notes: each sensitivity hears further down', () => {
+  const quiet = (gain) => Object.values(SENSITIVITY).map((s) => !!detect(tone(110, 48000, { gain, noise: 0.05 }), 48000, s));
+  assert.deepEqual(quiet(0.01), [true, true, true]);
+  assert.deepEqual(quiet(0.0008), [false, true, true]);
+  assert.deepEqual(quiet(0.0002), [false, false, true]);
+});
+
+test('room noise is not a note, even at high sensitivity', () => {
+  let hits = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const rnd = random(seed * 7919);
+    // Rumbling noise, limited to the band the app listens to.
+    const a = 1 - Math.exp((-2 * Math.PI * 3000) / 48000), b = 1 - Math.exp((-2 * Math.PI * 150) / 48000), c = 1 - Math.exp((-2 * Math.PI * 25) / 48000);
+    let hiss = 0, rumble = 0, dc = 0;
+    const buf = new Float32Array(WINDOW);
+    for (let i = -8000; i < WINDOW; i++) {
+      const x = rnd();
+      hiss += a * (x - hiss); rumble += b * (x - rumble);
+      const s = hiss + 4 * rumble;
+      dc += c * (s - dc);
+      if (i >= 0) buf[i] = 0.01 * (s - dc);
+    }
+    if (detect(buf, 48000, SENSITIVITY.high)) hits++;
+  }
+  assert.ok(hits <= 1, `${hits} of 60`);
 });
 
 test('note names, octaves and reference pitch', () => {

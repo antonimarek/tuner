@@ -134,12 +134,20 @@ class Detector {
 
 export const WINDOW = 8192;
 
+// How quiet (minRms) and how blurred by noise (minClarity) a note may be.
+export const SENSITIVITY = {
+  low: { minRms: 0.002, minClarity: 0.88 },
+  normal: { minRms: 0.0003, minClarity: 0.82 },
+  high: { minRms: 0.00006, minClarity: 0.7 },
+};
+
 export function createPitchDetector(options = {}) {
-  const opts = { minFreq: 25, maxFreq: 4500, minRms: 0.002, minClarity: 0.88, ...options };
+  const defaults = { minFreq: 25, maxFreq: 4500, ...SENSITIVITY.normal, ...options };
   const short = new Detector(WINDOW / 2);
   const long = new Detector(WINDOW);
   /** `buf` holds the latest WINDOW samples. Returns { freq, clarity } or null. */
-  return (buf, sampleRate) => {
+  return (buf, sampleRate, override) => {
+    const opts = { ...defaults, ...override };
     const quick = short.detect(buf, sampleRate, opts);
     if (quick && quick.freq > 120) return quick;
     return long.detect(buf, sampleRate, opts); // low notes need more periods

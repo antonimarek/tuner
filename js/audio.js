@@ -35,7 +35,10 @@ export class AudioIO {
     this.source = this.ctx.createMediaStreamSource(stream);
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = WINDOW;
-    this.source.connect(this.analyser);
+    // Rumble and hiss outside the range of notes would drown a quiet string.
+    const highpass = new BiquadFilterNode(this.ctx, { type: 'highpass', frequency: 25 });
+    const lowpass = new BiquadFilterNode(this.ctx, { type: 'lowpass', frequency: 3000 });
+    this.source.connect(highpass).connect(lowpass).connect(this.analyser);
     if (this.ctx.state !== 'running') {
       // Without a tap resume() may never settle, so don't wait on it for long.
       await Promise.race([this.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 600))]);

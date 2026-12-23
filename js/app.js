@@ -1,4 +1,4 @@
-import { createPitchDetector } from './pitch.js';
+import { SENSITIVITY, createPitchDetector } from './pitch.js';
 import { INSTRUMENTS, TRANSPOSITIONS, freqToMidi, midiToFreq, nearestString, noteName, noteText } from './music.js';
 import { LANGUAGES, deviceLanguage, translator } from './i18n.js';
 import { InTuneGate, PitchTracker } from './tracker.js';
@@ -18,7 +18,7 @@ if (!$('languages') && !sessionStorage.getItem('refetched')) {
 
 // ---- Saved settings
 
-const state = { instrument: 'guitar', tuning: 0, a4: 440, flats: false, transpose: 0, allowed: false };
+const state = { instrument: 'guitar', tuning: 0, a4: 440, flats: false, transpose: 0, sensitivity: 'normal', allowed: false };
 // `lang` and `h` stay unset until chosen: they follow the device's language.
 try { Object.assign(state, JSON.parse(localStorage.getItem('tuner'))); } catch {}
 const save = () => { try { localStorage.setItem('tuner', JSON.stringify(state)); } catch {} };
@@ -128,6 +128,8 @@ function renderControls() {
 
   $('accidentals').replaceChildren(...['sharps', 'flats'].map((key, i) =>
     button(tr.t(key), { pressed: state.flats === !!i, onClick: () => change({ flats: !!i }) })));
+  $('sensitivity').replaceChildren(...Object.keys(SENSITIVITY).map((id) =>
+    button(tr.t(id), { pressed: state.sensitivity === id, onClick: () => change({ sensitivity: id }) })));
   $('note-names').replaceChildren(...['B, B♭', 'H, B'].map((name, i) =>
     button(name, { pressed: useH() === !!i, onClick: () => change({ h: !!i }) })));
   $('languages').replaceChildren(...LANGUAGES.map((l) => {
@@ -348,7 +350,10 @@ let lastFrame = 0, lastDetect = 0, stalledSince = 0;
 function listen(now) {
   const buf = audio.read();
   const rate = audio.ctx.sampleRate;
-  const heard = detect(buf, rate);
+  const level = SENSITIVITY[state.sensitivity] ?? SENSITIVITY.normal;
+  // Once a note is found, follow it further as it dies away.
+  const minClarity = level.minClarity - (reading?.live ? 0.08 : 0);
+  const heard = detect(buf, rate, { ...level, minClarity });
   const tracked = tracker.push(heard ? freqToMidi(heard.freq, state.a4) : null, now);
   if (heard) field.listen(buf, rate, heard.freq);
 

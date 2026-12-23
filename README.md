@@ -16,7 +16,7 @@ After the first visit it also works offline.
 - Tap the instrument name to change instrument or tuning. "Any instrument" detects every note.
 - The nearest string is picked automatically. Tap a string to lock to it, and tap again to unlock.
 - **Hear** plays the target note.
-- Tap the frequency (440 Hz) to set concert pitch by swiping a dial, and for sharps or flats, B or H note names, transposing instruments and language (English or Polish).
+- Tap the frequency (440 Hz) to set concert pitch by swiping a dial, and for microphone sensitivity, sharps or flats, B or H note names, transposing instruments and language (English or Polish).
 
 ## Develop
 
